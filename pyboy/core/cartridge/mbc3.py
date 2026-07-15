@@ -51,3 +51,43 @@ class MBC3(BaseMBC):
                 #     logger.error("Invalid RAM bank selected: 0x%0.2x", self.rambank_selected)
         # else:
         #     logger.error("Invalid writing address: 0x%0.4x", address)
+
+
+class MBC30(MBC3):
+    # MBC30 (Japanese Pokémon Crystal) is an MBC3 variant with an 8-bit ROM
+    # bank register (256 banks) and 8 external RAM banks instead of 4. RTC
+    # register selects (0x08-0x0C) don't collide with the extra RAM banks.
+    def setitem(self, address, value):
+        if 0x0000 <= address < 0x2000:
+            if (value & 0b00001111) == 0b1010:
+                self.rambank_enabled = True
+            elif value == 0:
+                self.rambank_enabled = False
+            else:
+                # Pan Docs: "Practically any value with 0Ah in the
+                # lower 4 bits enables RAM, and any other value
+                # disables RAM."
+                self.rambank_enabled = False
+        elif 0x2000 <= address < 0x4000:
+            if value == 0:
+                value = 1
+            self.rombank_selected = value % self.external_rom_count
+        elif 0x4000 <= address < 0x6000:
+            if 0x08 <= value <= 0x0C:
+                # RTC register select
+                self.rambank_selected = value
+            else:
+                self.rambank_selected = value % self.external_ram_count
+        elif 0x6000 <= address < 0x8000:
+            if self.rtc_enabled:
+                self.rtc.writecommand(value)
+        elif 0xA000 <= address < 0xC000:
+            if self.rambank_enabled:
+                if self.rambank_selected <= 0x07:
+                    self.rambanks[self.rambank_selected, address - 0xA000] = value
+                elif self.rtc_enabled and 0x08 <= self.rambank_selected <= 0x0C:
+                    self.rtc.setregister(self.rambank_selected, value)
+                # else:
+                #     logger.error("Invalid RAM bank selected: 0x%0.2x", self.rambank_selected)
+        # else:
+        #     logger.error("Invalid writing address: 0x%0.4x", address)
