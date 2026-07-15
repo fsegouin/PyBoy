@@ -101,6 +101,7 @@ class PyBoy:
         cgb=None,
         gameshark=None,
         no_input=False,
+        rtc_lock=False,
         log_level=defaults["log_level"],
         color_palette=defaults["color_palette"],
         cgb_color_palette=defaults["cgb_color_palette"],
@@ -147,6 +148,9 @@ class PyBoy:
             * cgb (bool): Forcing Game Boy Color mode.
             * gameshark (str): GameShark codes to apply.
             * no_input (bool): Disable all user-input (mostly for autonomous testing)
+            * rtc_lock (bool): Freeze the MBC3/MBC30 real-time clock. The RTC normally derives its value from the
+              host's wall clock, which makes emulation non-reproducible across runs (the same inputs from the same
+              save state can diverge when the game reads the clock). Locking it makes runs fully deterministic.
             * log_level (str): "CRITICAL", "ERROR", "WARNING", "INFO" or "DEBUG"
             * color_palette (tuple): Specify the color palette to use for rendering.
             * cgb_color_palette (list of tuple): Specify the color palette to use for rendering in CGB-mode for non-color games.
@@ -271,6 +275,9 @@ class PyBoy:
 
             if rtc_file_handled:
                 rtc_file.close()
+
+        if rtc_lock and self.mb.cartridge.rtc_enabled:
+            self.mb.cartridge.rtc.timelock = True
 
         # Active palette detection
         self._palette_cycle = cycle(DMG_PALETTES.items())
